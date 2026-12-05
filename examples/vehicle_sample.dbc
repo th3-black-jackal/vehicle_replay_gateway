@@ -1,0 +1,49 @@
+VERSION "VSecSim sample DBC for CAN signal replay"
+
+NS_ :
+
+BS_:
+
+BU_: PCM EPS BMC BCM GW XXX
+
+BO_ 180 SPEED: 8 PCM
+ SG_ ENCODER : 39|8@0+ (1,0) [0|255] "" GW
+ SG_ SPEED : 47|16@0+ (0.01,0) [0|250] "km/h" GW
+ SG_ CHECKSUM : 63|8@0+ (1,0) [0|255] "" GW
+
+BO_ 37 STEER_ANGLE_SENSOR: 8 EPS
+ SG_ STEER_ANGLE : 3|12@0- (1.5,0) [-500|500] "deg" GW
+ SG_ STEER_FRACTION : 39|4@0- (0.1,0) [-0.7|0.7] "deg" GW
+ SG_ STEER_RATE : 35|12@0- (1,0) [-2000|2000] "deg/s" GW
+
+BO_ 1537 BMC_MagneticField: 8 BMC
+ SG_ MagneticField_X : 0|16@1- (0.1,0) [-3276.8|3276.7] "uT" GW
+ SG_ MagneticField_Y : 16|16@1- (0.1,0) [-3276.8|3276.7] "uT" GW
+ SG_ MagneticField_Z : 32|16@1- (0.1,0) [-3276.8|3276.7] "uT" GW
+
+BO_ 2147484160 EXT_STATUS: 8 GW
+ SG_ STATUS_CODE : 0|8@1+ (1,0) [0|255] "" XXX
+ SG_ UPTIME : 8|32@1+ (1,0) [0|4294967295] "s" XXX
+
+BO_ 1600 DIAG_MUX: 8 GW
+ SG_ PAGE M : 0|8@1+ (1,0) [0|255] "" XXX
+ SG_ TEMP m0 : 8|16@1- (0.1,-40) [-40|215] "degC" XXX
+ SG_ VOLTAGE m1 : 8|16@1+ (0.001,0) [0|65.535] "V" XXX
+
+BO_ 1024 FD_SENSOR_ARRAY: 16 BMC
+ SG_ RANGE_0 : 0|32@1+ (0.01,0) [0|42949672.95] "m" GW
+ SG_ RANGE_1 : 32|32@1+ (0.01,0) [0|42949672.95] "m" GW
+ SG_ ACCEL_X : 64|32@1- (1,0) [-1000|1000] "m/s2" GW
+ SG_ ACCEL_Y : 96|32@1- (1,0) [-1000|1000] "m/s2" GW
+
+BO_ 944 BODY_STATUS: 2 BCM
+ SG_ LEFT_TURN : 0|1@1+ (1,0) [0|1] "" GW
+ SG_ RIGHT_TURN : 1|1@1+ (1,0) [0|1] "" GW
+ SG_ DOOR_FL_LOCKED : 8|1@1+ (1,0) [0|1] "" GW
+ SG_ DOOR_FR_LOCKED : 9|1@1+ (1,0) [0|1] "" GW
+ SG_ DOOR_RL_LOCKED : 10|1@1+ (1,0) [0|1] "" GW
+ SG_ DOOR_RR_LOCKED : 11|1@1+ (1,0) [0|1] "" GW
+
+CM_ SG_ 180 SPEED "Vehicle speed";
+SIG_VALTYPE_ 1024 ACCEL_X : 1;
+SIG_VALTYPE_ 1024 ACCEL_Y : 1;

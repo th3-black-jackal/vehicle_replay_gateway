@@ -1,0 +1,33 @@
+{
+  "config_version": "2.0.0",
+  "session_name": "icsim-controls-live",
+  "comment": "Live stream: the replay subscribes to the ICSim controls bus (vcan0) and streams every frame on to the Gateway bus (vcan1) as it arrives. Raw frames pass through unchanged. Stop with Ctrl+C (or set options.idle_timeout_s).",
+
+  "sources": [
+    {
+      "id": "icsim_controls",
+      "format": "can_live",
+      "options": { "binding": "socketcan", "channel": "vcan0", "decode_with_dbc": false }
+    }
+  ],
+  "dbc": { "path": "../vehicle_sample.dbc" },
+  "grouping": { "mode": "timestamp_window", "window_ms": 0, "incomplete_policy": "reject" },
+
+  "replay": {
+    "rate": 1.0,
+    "min_rate": 1.0,
+    "max_rate": 1.0,
+    "alignment": "absolute",
+    "queue_capacity": 4096
+  },
+  "timing": { "max_deviation_ms": 5, "action": "report" },
+
+  "output": { "interface": "socketcan", "channel": "vcan1", "bitrate": 500000, "mode": "can" },
+  "transmit_failure": { "send_timeout_ms": 20, "max_retries": 2, "retry_delay_ms": 1, "on_exhausted": "continue" },
+
+  "report": {
+    "path": "icsim_controls_replay_report.json",
+    "frame_log_path": "icsim_controls_replay_frames.csv",
+    "max_issues": 1000
+  }
+}

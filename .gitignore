@@ -1,0 +1,7 @@
+build*/
+*_report.json
+*_records.csv
+*_capture.log
+replay_frames.csv
+examples/icsim_controls/*_report.json
+examples/icsim_controls/*.csv

@@ -1,0 +1,73 @@
+{
+  "config_version": "1.0.0",
+  "variant": "icsim-cluster",
+  "comment": "Vehicle CAN (vcan0, fed by the replay) -> Gateway -> instrument-cluster CAN (vcan1, ICSim). ICSim decodes 0x244 bytes 3-4 big-endian = km/h x 100, 0x188 byte 0 bit0/bit1 = left/right turn, 0x19B byte 2 bits 0-3 = doors locked.",
+  "dbc": { "path": "../vehicle_sample.dbc" },
+
+  "interfaces": [
+    { "id": "vehicle_can", "network": "can", "binding": "socketcan", "channel": "vcan0", "bitrate": 500000 },
+    { "id": "cluster_can", "network": "can", "binding": "socketcan", "channel": "vcan1", "bitrate": 500000 }
+  ],
+
+  "traffic_classes": { "cluster": { "max_latency_ms": 10 } },
+
+  "routes": [
+    {
+      "name": "speed_to_icsim",
+      "type": "signal",
+      "source": { "interface": "vehicle_can", "message": "SPEED", "signal": "SPEED" },
+      "destinations": [
+        { "interface": "cluster_can", "id": "0x244", "length": 5,
+          "signal": { "name": "ICSIM_SPEED", "start_bit": 31, "length": 16, "byte_order": "big_endian",
+                      "factor": 0.01, "min": 0, "max": 655.35 } }
+      ],
+      "traffic_class": "cluster"
+    },
+    { "name": "left_turn_to_icsim", "type": "signal",
+      "source": { "interface": "vehicle_can", "message": "BODY_STATUS", "signal": "LEFT_TURN" },
+      "destinations": [ { "interface": "cluster_can", "id": "0x188", "length": 3,
+                          "signal": { "name": "ICSIM_LEFT", "start_bit": 0, "length": 1 } } ],
+      "traffic_class": "cluster" },
+    { "name": "right_turn_to_icsim", "type": "signal",
+      "source": { "interface": "vehicle_can", "message": "BODY_STATUS", "signal": "RIGHT_TURN" },
+      "destinations": [ { "interface": "cluster_can", "id": "0x188", "length": 3,
+                          "signal": { "name": "ICSIM_RIGHT", "start_bit": 1, "length": 1 } } ],
+      "traffic_class": "cluster" },
+    { "name": "door_fl_to_icsim", "type": "signal",
+      "source": { "interface": "vehicle_can", "message": "BODY_STATUS", "signal": "DOOR_FL_LOCKED" },
+      "destinations": [ { "interface": "cluster_can", "id": "0x19B", "length": 3,
+                          "signal": { "name": "ICSIM_DOOR1", "start_bit": 16, "length": 1 } } ],
+      "traffic_class": "cluster" },
+    { "name": "door_fr_to_icsim", "type": "signal",
+      "source": { "interface": "vehicle_can", "message": "BODY_STATUS", "signal": "DOOR_FR_LOCKED" },
+      "destinations": [ { "interface": "cluster_can", "id": "0x19B", "length": 3,
+                          "signal": { "name": "ICSIM_DOOR2", "start_bit": 17, "length": 1 } } ],
+      "traffic_class": "cluster" },
+    { "name": "door_rl_to_icsim", "type": "signal",
+      "source": { "interface": "vehicle_can", "message": "BODY_STATUS", "signal": "DOOR_RL_LOCKED" },
+      "destinations": [ { "interface": "cluster_can", "id": "0x19B", "length": 3,
+                          "signal": { "name": "ICSIM_DOOR3", "start_bit": 18, "length": 1 } } ],
+      "traffic_class": "cluster" },
+    { "name": "door_rr_to_icsim", "type": "signal",
+      "source": { "interface": "vehicle_can", "message": "BODY_STATUS", "signal": "DOOR_RR_LOCKED" },
+      "destinations": [ { "interface": "cluster_can", "id": "0x19B", "length": 3,
+                          "signal": { "name": "ICSIM_DOOR4", "start_bit": 19, "length": 1 } } ],
+      "traffic_class": "cluster" }
+  ],
+
+  "security": {
+    "rules": [
+      { "name": "speed_guard", "interface": "vehicle_can", "ids": ["0xB4"],
+        "checks": [
+          { "type": "length", "min": 8, "max": 8 },
+          { "type": "counter", "byte": 4, "bits": 8, "max_step": 1 },
+          { "type": "rate_limit", "max_per_second": 600, "burst": 60 }
+        ] },
+      { "name": "body_guard", "interface": "vehicle_can", "ids": ["0x3B0"],
+        "checks": [ { "type": "length", "min": 2, "max": 2 }, { "type": "rate_limit", "max_per_second": 250, "burst": 25 } ] }
+    ]
+  },
+
+  "queues": { "order": "priority", "capacity": 128, "overflow": "drop_oldest" },
+  "log": { "record_path": "icsim_gateway_records.csv", "report_path": "icsim_gateway_report.json", "keep_records": 20000 }
+}

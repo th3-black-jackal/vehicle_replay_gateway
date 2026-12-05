@@ -1,0 +1,48 @@
+{
+  "config_version": "1.0.0",
+  "variant": "icsim-controls-live",
+  "comment": "Gateway between the replay bus (vcan1, ICSim controls traffic replayed live) and the instrument-cluster bus (vcan2, ICSim). Only the three cluster messages cross; ICSim's background traffic (canplayer of sample-can.log) has no route and is dropped here.",
+
+  "interfaces": [
+    { "id": "replay_can",  "network": "can", "binding": "socketcan", "channel": "vcan1", "bitrate": 500000 },
+    { "id": "cluster_can", "network": "can", "binding": "socketcan", "channel": "vcan2", "bitrate": 500000 }
+  ],
+
+  "traffic_classes": { "cluster": { "max_latency_ms": 10 } },
+
+  "routes": [
+    { "name": "controls_speed", "type": "pdu",
+      "source": { "interface": "replay_can", "id": "0x244" },
+      "destinations": [ { "interface": "cluster_can" } ], "traffic_class": "cluster" },
+    { "name": "controls_turn_signals", "type": "pdu",
+      "source": { "interface": "replay_can", "id": "0x188" },
+      "destinations": [ { "interface": "cluster_can" } ], "traffic_class": "cluster" },
+    { "name": "controls_door_locks", "type": "pdu",
+      "source": { "interface": "replay_can", "id": "0x19B" },
+      "destinations": [ { "interface": "cluster_can" } ], "traffic_class": "cluster" }
+  ],
+
+  "security": {
+    "rules": [
+      { "name": "speed_guard", "interface": "replay_can", "ids": ["0x244"],
+        "comment": "controls sends speed every ~10 ms (5 bytes; up to 7 with -l difficulty)",
+        "checks": [ { "type": "length", "min": 5, "max": 8 },
+                    { "type": "rate_limit", "max_per_second": 300, "burst": 60 } ] },
+      { "name": "turn_guard", "interface": "replay_can", "ids": ["0x188"],
+        "comment": "controls sends turn signals every 500 ms",
+        "checks": [ { "type": "length", "min": 1, "max": 8 },
+                    { "type": "rate_limit", "max_per_second": 20, "burst": 10 } ] },
+      { "name": "door_guard", "interface": "replay_can", "ids": ["0x19B"],
+        "comment": "controls sends door frames on key presses only",
+        "checks": [ { "type": "length", "min": 3, "max": 8 },
+                    { "type": "rate_limit", "max_per_second": 50, "burst": 20 } ] }
+    ]
+  },
+
+  "queues": { "order": "priority", "capacity": 128, "overflow": "drop_oldest" },
+  "log": {
+    "record_path": "icsim_controls_gateway_records.csv",
+    "report_path": "icsim_controls_gateway_report.json",
+    "keep_records": 20000
+  }
+}

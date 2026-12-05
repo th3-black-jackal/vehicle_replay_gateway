@@ -1,0 +1,50 @@
+{
+  "config_version": "1.0.0",
+  "variant": "icsim-cluster-with-controls",
+  "comment": "Variant: the replay (vcan0) drives the speedometer; ICSim 'controls' on its own bus (vcan2) drives turn signals and door locks. Controls' speed frames and its background traffic have no route and are dropped at the gateway boundary.",
+  "dbc": { "path": "../vehicle_sample.dbc" },
+
+  "interfaces": [
+    { "id": "vehicle_can",  "network": "can", "binding": "socketcan", "channel": "vcan0", "bitrate": 500000 },
+    { "id": "cluster_can",  "network": "can", "binding": "socketcan", "channel": "vcan1", "bitrate": 500000 },
+    { "id": "controls_can", "network": "can", "binding": "socketcan", "channel": "vcan2", "bitrate": 500000 }
+  ],
+
+  "traffic_classes": { "cluster": { "max_latency_ms": 10 } },
+
+  "routes": [
+    {
+      "name": "speed_to_icsim",
+      "type": "signal",
+      "source": { "interface": "vehicle_can", "message": "SPEED", "signal": "SPEED" },
+      "destinations": [
+        { "interface": "cluster_can", "id": "0x244", "length": 5,
+          "signal": { "name": "ICSIM_SPEED", "start_bit": 31, "length": 16, "byte_order": "big_endian",
+                      "factor": 0.01, "min": 0, "max": 655.35 } }
+      ],
+      "traffic_class": "cluster"
+    },
+    { "name": "controls_turn_signals", "type": "pdu",
+      "source": { "interface": "controls_can", "id": "0x188" },
+      "destinations": [ { "interface": "cluster_can" } ], "traffic_class": "cluster" },
+    { "name": "controls_door_locks", "type": "pdu",
+      "source": { "interface": "controls_can", "id": "0x19B" },
+      "destinations": [ { "interface": "cluster_can" } ], "traffic_class": "cluster" }
+  ],
+
+  "security": {
+    "rules": [
+      { "name": "speed_guard", "interface": "vehicle_can", "ids": ["0xB4"],
+        "checks": [
+          { "type": "length", "min": 8, "max": 8 },
+          { "type": "counter", "byte": 4, "bits": 8, "max_step": 1 },
+          { "type": "rate_limit", "max_per_second": 600, "burst": 60 }
+        ] },
+      { "name": "controls_guard", "interface": "controls_can", "ids": ["0x188", "0x19B"],
+        "checks": [ { "type": "length", "min": 3, "max": 8 }, { "type": "rate_limit", "max_per_second": 100, "burst": 20 } ] }
+    ]
+  },
+
+  "queues": { "order": "priority", "capacity": 128, "overflow": "drop_oldest" },
+  "log": { "record_path": "icsim_gateway_records.csv", "report_path": "icsim_gateway_report.json", "keep_records": 20000 }
+}

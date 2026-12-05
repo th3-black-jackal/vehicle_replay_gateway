@@ -1,0 +1,122 @@
+{
+  "config_version": "1.0.0",
+  "variant": "reference-sedan",
+  "dbc": { "path": "vehicle_sample.dbc" },
+
+  "interfaces": [
+    { "id": "replay_can",     "network": "can",      "binding": "loopback", "channel": "vbus0",       "bitrate": 500000 },
+    { "id": "powertrain_can", "network": "can",      "binding": "loopback", "channel": "pt_bus",      "bitrate": 500000,
+      "capture_path": "powertrain_capture.log" },
+    { "id": "chassis_canfd",  "network": "can_fd",   "binding": "loopback", "channel": "chassis_bus", "bitrate": 500000, "data_bitrate": 2000000 },
+    { "id": "body_lin",       "network": "lin",      "binding": "virtual",  "channel": "lin1",        "bitrate": 19200,
+      "capture_path": "body_lin_capture.log" },
+    { "id": "backbone_eth",   "network": "ethernet", "binding": "virtual",  "channel": "eth_backbone", "bitrate": 100000000 },
+    { "id": "diag_can",       "network": "can",      "binding": "loopback", "channel": "diag_bus",    "bitrate": 500000 }
+  ],
+
+  "traffic_classes": {
+    "control":    { "max_latency_ms": 2 },
+    "body":       { "max_latency_ms": 15 },
+    "backbone":   { "max_latency_ms": 2 },
+    "diagnostic": { "max_latency_ms": 10 }
+  },
+
+  "routes": [
+    {
+      "name": "speed_fanout",
+      "type": "pdu",
+      "source": { "interface": "replay_can", "message": "SPEED" },
+      "destinations": [
+        { "interface": "powertrain_can" },
+        { "interface": "chassis_canfd", "id": "0x1B4", "length": 12, "frame_format": "fd", "bitrate_switch": true },
+        { "interface": "backbone_eth", "id": "0x12348001", "encapsulation": "someip",
+          "someip": { "client_id": 0, "interface_version": 1, "message_type": 2 } }
+      ],
+      "traffic_class": "control"
+    },
+    {
+      "name": "steer_to_chassis",
+      "type": "pdu",
+      "source": { "interface": "replay_can", "message": "STEER_ANGLE_SENSOR" },
+      "destinations": [ { "interface": "chassis_canfd", "id": "0x125", "frame_format": "fd" } ],
+      "traffic_class": "control"
+    },
+    {
+      "name": "magnetometer_to_backbone",
+      "type": "pdu",
+      "source": { "interface": "replay_can", "message": "BMC_MagneticField" },
+      "destinations": [ { "interface": "backbone_eth", "id": "0x12348002", "encapsulation": "someip" } ],
+      "traffic_class": "backbone"
+    },
+    {
+      "name": "diag_mux_to_powertrain",
+      "type": "pdu",
+      "source": { "interface": "replay_can", "message": "DIAG_MUX" },
+      "destinations": [ { "interface": "powertrain_can" } ],
+      "traffic_class": "control"
+    },
+    {
+      "name": "speed_to_body_lin",
+      "type": "signal",
+      "source": { "interface": "replay_can", "message": "SPEED", "signal": "SPEED" },
+      "destinations": [
+        { "interface": "body_lin", "id": "0x12", "length": 4,
+          "signal": { "name": "LIN_SPEED", "start_bit": 0, "length": 16, "byte_order": "little_endian",
+                      "factor": 0.01, "min": 0, "max": 655.35 } }
+      ],
+      "traffic_class": "body"
+    },
+    {
+      "name": "steer_to_body_lin",
+      "type": "signal",
+      "source": { "interface": "replay_can", "message": "STEER_ANGLE_SENSOR", "signal": "STEER_ANGLE" },
+      "destinations": [
+        { "interface": "body_lin", "id": "0x12", "length": 4,
+          "signal": { "name": "LIN_STEER_ANGLE", "start_bit": 16, "length": 16, "byte_order": "little_endian",
+                      "signed": true, "factor": 0.1, "min": -3276.8, "max": 3276.7 } }
+      ],
+      "traffic_class": "body"
+    }
+  ],
+
+  "security": {
+    "rules": [
+      {
+        "name": "speed_guard",
+        "interface": "replay_can",
+        "ids": ["0xB4"],
+        "checks": [
+          { "type": "length", "min": 8, "max": 8 },
+          { "type": "counter", "byte": 4, "bits": 8, "max_step": 1 },
+          { "type": "rate_limit", "max_per_second": 500, "burst": 50 }
+        ]
+      }
+    ]
+  },
+
+  "diagnostics": {
+    "tester_interface": "diag_can",
+    "response_timeout_ms": 2000,
+    "traffic_class": "diagnostic",
+    "targets": [
+      { "name": "engine_ecu", "request_id": "0x7E0", "response_ids": ["0x7E8"], "interfaces": ["powertrain_can"] },
+      { "name": "functional", "request_id": "0x7DF", "response_ids": ["0x7E8", "0x7E9"],
+        "interfaces": ["powertrain_can", "chassis_canfd"] }
+    ]
+  },
+
+  "queues": {
+    "order": "priority",
+    "capacity": 256,
+    "overflow": "drop_oldest",
+    "max_retries": 2,
+    "retry_delay_ms": 1,
+    "ingress_capacity": 65536
+  },
+
+  "log": {
+    "record_path": "gateway_records.csv",
+    "report_path": "gateway_report.json",
+    "keep_records": 20000
+  }
+}
